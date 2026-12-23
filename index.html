@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="PRO1 测试">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="data:,"><title>PRO1 测试</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f0eee6,#1b1a18);--card:light-dark(#faf9f5,#292826);--ink:light-dark(#141413,#f3f1e9);--soft:light-dark(#65635b,#b1aea3);--line:light-dark(#dedbd0,#3d3b37);--clay:light-dark(#a94a27,#f0a286)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;padding:calc(16px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom))}
+main{max-width:560px;margin:auto}h1{font-size:24px;margin:0}h2{font-size:19px;margin:0 0 6px}p{margin:6px 0}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}.s{color:var(--soft);font-size:15px}
+button,select,input{font:inherit;color:inherit;min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:8px 14px;width:100%;margin-top:8px}
+button.p{background:var(--ink);color:var(--card);border:0}button:disabled{opacity:.5}
+ul{list-style:none;margin:8px 0 0;padding:0}li{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:6px 0;font-size:15px}li b{text-align:right;font-weight:500}.no{color:var(--clay)}
+summary{padding:8px 0}pre{white-space:pre-wrap;font-size:13px;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+#pad{position:fixed;inset:0;z-index:9;background:var(--bg);display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#pad.on{display:flex}#pad strong{font-size:24px;line-height:1.45}#pad button{width:auto;margin-top:40px}#n{font-size:48px}
+</style></head><body><main>
+<h1>PRO1 测试</h1><p class="s">请先关掉代理。现在是从<b id="mode"></b>打开的。</p>
+<section><h2>1 网络</h2><p class="s">检查各家模型和统计服务能不能连，约 20 秒。不需要 Key。</p><button class="p" id="net">开始检查</button><ul id="netl"></ul>
+<details><summary>可选：用自己的 Key 试一句</summary><p class="s">Key 只留在这个页面的内存里，不保存，只发给你选的那一家。关掉页面就没了。</p>
+<select id="kp" aria-label="服务商"></select><input id="kk" type="password" autocomplete="off" placeholder="API Key" aria-label="API Key"><button id="kl">取模型列表</button><select id="km" aria-label="模型" hidden></select><button id="kt" hidden>试一句（会用掉极少量额度）</button><p id="ko" class="s"></p></details></section>
+<section><h2>2 滑动</h2><p class="s">按屏幕上的提示滑 15 次。</p><button class="p" id="sw">开始滑动</button><ul id="swl"></ul></section>
+<section><h2>3 存数据</h2><p id="sth" class="s"></p><ul id="stl"></ul><button class="p" id="st">存一个记号</button></section>
+<section><h2>4 结果</h2><button class="p" id="cp">复制结果</button><pre id="out"></pre></section>
+</main>
+<div id="pad"><p class="s" id="stp"></p><strong id="tip"></strong><p id="n"></p><button id="quit">退出</button></div>
+<script>
+const GC='walkiin'; // GoatCounter 站点代号
+const $=i=>document.getElementById(i),home=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches,mode=home?'主屏幕':'浏览器';
+$('mode').textContent=mode;
+const RK='probe-result-'+mode;let R={};try{R=JSON.parse(localStorage.getItem(RK))||{}}catch{}
+const row=(ul,a,b,bad)=>{const l=document.createElement('li'),s=document.createElement('span'),t=document.createElement('b');s.textContent=a;t.textContent=b;if(bad)t.className='no';l.append(s,t);ul.append(l)};
+function save(){try{localStorage.setItem(RK,JSON.stringify(R))}catch{}render()}
+function render(){
+  $('netl').textContent='';(R.net||[]).forEach(x=>row($('netl'),x[0],x[1],!x[2]));
+  $('swl').textContent='';(R.swipe||[]).forEach(x=>row($('swl'),x[0],x[1]));
+  $('out').textContent=['PRO1 测试｜'+mode+'｜'+innerWidth+'×'+innerHeight,navigator.userAgent,'[网络] '+(R.netAt||'未测'),...(R.net||[]).map(x=>x[0]+'：'+x[1]),...(R.key||[]),'[滑动]'+(R.swipe?'':' 未测'),...(R.swipe||[]).map(x=>x[0]+'：'+x[1]),...(R.raw||[]),'[存数据]',...ST].join('\n')}
+// ---- 网络
+const P=[['DeepSeek','https://api.deepseek.com'],['Kimi','https://api.moonshot.cn/v1'],['智谱','https://open.bigmodel.cn/api/paas/v4'],['通义千问','https://dashscope.aliyuncs.com/compatible-mode/v1'],['豆包','https://ark.cn-beijing.volces.com/api/v3'],['硅基流动','https://api.siliconflow.cn/v1'],['MiniMax','https://api.minimaxi.com/v1'],['腾讯混元','https://api.hunyuan.cloud.tencent.com/v1'],['OpenRouter','https://openrouter.ai/api/v1'],['OpenAI','https://api.openai.com/v1'],['Claude','https://api.anthropic.com/v1'],['Gemini','https://generativelanguage.googleapis.com/v1beta/openai']];
+const hd=(p,k)=>p[0]=='Claude'?{'x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}:{authorization:'Bearer '+k};
+const chat=(p,k,m)=>fetch(p[1]+(p[0]=='Claude'?'/messages':'/chat/completions'),{method:'POST',headers:{'content-type':'application/json',...hd(p,k)},body:JSON.stringify({model:m,max_tokens:16,messages:[{role:'user',content:'Say hi'}]}),signal:AbortSignal.timeout(15000)});
+const reach=u=>fetch(u,{mode:'no-cors',cache:'no-store',signal:AbortSignal.timeout(12000)}).then(()=>true,()=>false);
+async function probe(p){const t=performance.now();try{const r=await chat(p,'invalid-test','x');return[p[0],'可以直接调用（'+r.status+'，'+Math.round(performance.now()-t)+' 毫秒）',true]}
+  catch{return await reach(p[1]+'/models')?[p[0],'能连上，但网页读不到回应',false]:[p[0],'连不上',false]}}
+const img=u=>new Promise(r=>{const i=new Image,t=setTimeout(()=>r(false),12000);i.onload=()=>{clearTimeout(t);r(true)};i.onerror=()=>{clearTimeout(t);r(false)};i.src=u});
+$('net').onclick=async()=>{const b=$('net');b.disabled=true;b.textContent='检查中…';
+  const [a,js,gc]=await Promise.all([Promise.all(P.map(probe)),reach('https://gc.zgo.at/count.js'),
+    GC?img('https://'+GC+'.goatcounter.com/count?p='+encodeURIComponent('/probe-'+(home?'home':'browser'))+'&t=probe&rnd='+Math.random().toString(36).slice(2,7)):reach('https://www.goatcounter.com/')]);
+  R.net=[...a,['GoatCounter 脚本',js?'能连上':'连不上',js],[GC?'GoatCounter 上报':'GoatCounter 服务器',gc?(GC?'已发出，以后台为准':'能连上'):'失败',gc]];
+  if(a.some(x=>x[2]&&/OpenAI|Gemini/.test(x[0])))R.net.push(['提醒','OpenAI 或 Gemini 能连上，代理可能没关',false]);
+  R.netAt=new Date().toLocaleString('zh-CN');b.disabled=false;b.textContent='再检查一次';save()};
+P.forEach((p,i)=>$('kp').add(new Option(p[0],i)));
+$('kp').onchange=()=>{$('kk').value='';$('km').hidden=$('kt').hidden=true;$('ko').textContent=''};
+const say=(p,s)=>{$('ko').textContent=s;R.key=[...(R.key||[]).filter(x=>!x.startsWith('Key·'+p[0]+'：')),'Key·'+p[0]+'：'+s];save()};
+$('kl').onclick=async()=>{const p=P[$('kp').value],k=$('kk').value.trim();if(!k)return $('ko').textContent='先填 Key';$('ko').textContent='请稍等…';
+  try{const r=await fetch(p[1]+'/models',{headers:hd(p,k),signal:AbortSignal.timeout(15000)});if(!r.ok)return say(p,'取列表返回 '+r.status);
+    const d=(await r.json()).data||[];$('km').textContent='';d.forEach(m=>$('km').add(new Option(m.id,m.id)));$('km').hidden=$('kt').hidden=!d.length;say(p,'取到 '+d.length+' 个模型')}catch{say(p,'取列表失败，网页读不到回应')}};
+$('kt').onclick=async()=>{const p=P[$('kp').value],m=$('km').value;$('ko').textContent='请稍等…';
+  try{const r=await chat(p,$('kk').value.trim(),m);await r.text();say(p,m+(r.ok?' 调用成功':' 返回 '+r.status))}catch{say(p,m+' 调用失败，网页读不到回应')}};
+// ---- 滑动
+const S=['从屏幕最左边往右滑','从离左边一指宽的地方往右滑','从屏幕中间往右滑','从屏幕中间往左滑','从屏幕最右边往左滑'],N=3;let G=null,cur=null,last=null;
+const pad=$('pad'),draw=()=>{$('stp').textContent='第 '+(G.s+1)+' 种，共 '+S.length+' 种';$('tip').textContent=S[G.s];$('n').textContent=G.c+' / '+N};
+$('sw').onclick=()=>{G={s:0,c:0,log:[]};cur=last=null;for(let i=0;i<40;i++)history.pushState({probe:i},'');pad.classList.add('on');draw()};
+function hit(r){G.log.push(r);last=r;if(++G.c>=N){G.c=0;G.s++}
+  if(G.s>=S.length){$('tip').textContent='好了';$('n').textContent='';const g=G;setTimeout(()=>finish(g),1200)}else draw()}
+function finish(g){if(G!==g)return;G=null;pad.classList.remove('on');
+  R.swipe=S.map((s,i)=>{const l=g.log.filter(r=>r.s==i),b=l.filter(r=>r.nav).length,xs=l.map(r=>r.x).filter(x=>x!=null);return[s,(b?'触发系统翻页 '+b+' 次':'没触发系统翻页')+'，起点 '+(xs.length?Math.min(...xs)+'–'+Math.max(...xs):'页面没收到')]});
+  R.raw=g.log.map(r=>'  '+(r.s+1)+' x'+(r.x??'?')+' dx'+(r.dx??'?')+' dy'+(r.dy??'?')+' '+r.e+(r.nav?' 翻页':''));save()}
+pad.addEventListener('touchstart',e=>{if(!G||G.s>=S.length||e.target.id=='quit'||e.touches.length>1)return;const t=e.touches[0];cur={s:G.s,x:Math.round(t.clientX),y:t.clientY,dx:0,dy:0,at:Date.now()}},{passive:true});
+pad.addEventListener('touchmove',e=>{if(cur){const t=e.touches[0];cur.dx=Math.round(t.clientX-cur.x);cur.dy=Math.round(t.clientY-cur.y)}},{passive:true});
+const end=e=>{if(!cur||!G)return;const r=cur;cur=null;r.e=e.type=='touchcancel'?'被系统取消':'完整';r.end=Date.now();if(e.type=='touchend'&&Math.abs(r.dx)<30&&Math.abs(r.dy)<30)return;hit(r)};
+pad.addEventListener('touchend',end);pad.addEventListener('touchcancel',end);
+addEventListener('popstate',()=>{if(!G)return;
+  if(cur){const r=cur;cur=null;r.e='翻页打断';r.nav=1;r.end=Date.now();return hit(r)}
+  if(last&&!last.nav&&Date.now()-last.end<1500){last.nav=1;return}
+  if(G.s<S.length)hit({s:G.s,e:'页面没收到触摸',nav:1,end:Date.now()})});
+$('quit').onclick=()=>{G=null;cur=null;pad.classList.remove('on')};
+// ---- 存数据
+let ST=[];const db=()=>new Promise((ok,no)=>{const q=indexedDB.open('probe',1);q.onupgradeneeded=()=>q.result.createObjectStore('s');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+const idb=async v=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction('s','readwrite'),q=v?t.objectStore('s').put(v,'m'):t.objectStore('s').get('m');t.oncomplete=()=>{d.close();ok(q.result)};t.onerror=()=>no(t.error)})};
+const K=[['localStorage',()=>localStorage.getItem('probe-mark'),v=>localStorage.setItem('probe-mark',v)],['IndexedDB',()=>idb(),v=>idb(v)],
+ ['Cache',async()=>{const r=await(await caches.open('probe')).match('./mark');return r&&r.text()},async v=>(await caches.open('probe')).put('./mark',new Response(v))],
+ ['Cookie',()=>decodeURIComponent((document.cookie.match(/probe_mark=([^;]*)/)||[])[1]||''),v=>{document.cookie='probe_mark='+encodeURIComponent(v)+';max-age=604800;path='+location.pathname}]];
+async function look(){const r=await Promise.all(K.map(async([n,g])=>{try{return[n,await g()||'没有记号']}catch(e){return[n,'出错 '+e.name]}}));
+  $('stl').textContent='';r.forEach(x=>row($('stl'),x[0],x[1]));ST=r.map(x=>x[0]+'：'+x[1]);render()}
+$('sth').textContent=home?'下面是刚打开时读到的记号。先复制一次结果，再存新记号。':'先存一个记号，再点“分享 → 添加到主屏幕”，从主屏幕打开这个页面。';
+$('st').onclick=async()=>{const v=mode+' '+String(Math.floor(1000+Math.random()*9000));for(const k of K)try{await k[2](v)}catch{}look()};
+$('cp').onclick=async()=>{let ok=true;try{await navigator.clipboard.writeText($('out').textContent)}catch{ok=false}$('cp').textContent=ok?'已复制':'没复制成，请长按下面的文字复制';setTimeout(()=>$('cp').textContent='复制结果',2500)};
+look();
+</script></body></html>
